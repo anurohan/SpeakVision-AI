@@ -13,7 +13,7 @@ The walkthrough uses a guest account, a typed example and a local AI reply. It i
 | Practice | What you can do |
 | --- | --- |
 | Guided speaking | Explore 180 prompts across Easy, Medium and Hard. |
-| Live conversation | Talk to Maya or Leo, adjust response pauses, or review the transcript before sending. |
+| Live conversation | Choose from 10 coaches, preview their voices, adjust response pauses, or review the transcript before sending. |
 | Interview preparation | Rehearse mock interviews, group discussions, presentations and a six-stage assessment. |
 | Feedback | Replay retained recordings, inspect timestamped corrections and review camera observations. |
 | Dashboard | Compare filler rates, track speaking time and streaks, and practise suggested vocabulary. |
@@ -76,13 +76,33 @@ backend/.env **only if absent**. Restart the API after changes.
 | Offline transcription | WHISPER=1 and WHISPER_MODEL=tiny.en. First use downloads weights; a local model directory also works. |
 | Local chat | Install Ollama, run `ollama pull llama3.2:3b`, set CHAT_URL=http://127.0.0.1:11434/v1/chat/completions and CHAT_MODEL=llama3.2:3b. Launcher attempts to start Ollama. |
 | Other chat | Set CHAT_URL to a full OpenAI-compatible streaming chat completions endpoint, CHAT_MODEL and AI_KEY. Keep secrets server-side. |
-| Voice | TTS_URL=windows uses installed Windows voices. Otherwise use browser synthesis or an audio/speech endpoint with TTS_KEY, TTS_MODEL and four comma-separated TTS_VOICES. |
+| Voice | TTS_URL=kokoro enables ten local neural voices. TTS_URL=windows uses installed Windows voices. Otherwise use browser synthesis or an audio/speech endpoint with TTS_KEY, TTS_MODEL and comma-separated TTS_VOICES. |
 | Avatars | The downloaded models are for non-commercial practice. Override VITE_MAYA_GLB and VITE_LEO_GLB in frontend/.env.local with paths to your own licensed GLBs. Restart Vite. Facial animation needs compatible jaw and blink morphs. |
 
 Avatar credits: [TalkingHead example assets by met4citizen](https://github.com/met4citizen/TalkingHead#readme).
 Maya uses brunette.glb from Ready Player Me ([CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/)).
 Leo uses avatarsdk.glb from AvatarSDK (non-commercial use). Models are renamed,
 posed and animated at runtime. Replace both before commercial distribution.
+
+## Coaches and audio displays
+
+![Ten human coach looks and five audio-reactive displays](docs/coach-options.png)
+
+Use **Settings → Coach** and **Coach display** to save defaults. In a conversation,
+choose a different coach for just that session and select **Preview voice** before recording.
+The ten human looks are styled variants of two animated rigs. Switch to Pulse, Orbit,
+Aurora, Halo or Spectrum for a face-free view that reacts to the microphone and reply audio.
+
+| English pronunciation | Male voices | Female voices |
+| --- | --- | --- |
+| American | Leo, Eli, Miles | Maya, Zoe, Nina |
+| British | Oliver, Theo | Iris, Clara |
+
+New Windows setups default to Kokoro. Existing users can set `TTS_URL=kokoro`
+in backend/.env and relaunch. The launcher installs kokoro-onnx and downloads
+about 121 MB of [voice assets](https://github.com/thewh1teagle/kokoro-onnx/releases/tag/model-files-v1.0)
+once. Synthesis runs locally on CPU. Windows and browser fallbacks depend on
+installed voices and may repeat voices or accents.
 
 ## Verification checklist
 

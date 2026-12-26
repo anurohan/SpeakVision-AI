@@ -57,7 +57,8 @@ export async function speak(
     null;
   u.lang = "en-US";
   u.rate = profile.speed * (profile.level === "Easy" ? 0.88 : 1);
-  u.pitch = [1, 0.84, 1.17, 0.97][which % 4];
+  u.pitch =
+    [1, 1.04, 0.86, 1.12, 1.09, 1.17, 0.93, 0.97, 0.78, 1.08][which] ?? 1;
   let timer: ReturnType<typeof setInterval>;
   const clear = () => {
     clearInterval(timer);

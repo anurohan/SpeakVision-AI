@@ -1,4 +1,30 @@
 @import "tailwindcss";
+.visualChoices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+.visualChoices button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 9px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  font-size: 13px;
+}
+.visualChoices span {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  box-shadow: inset 2px 2px 3px #ffffff88;
+}
+.visualChoices button[aria-pressed="true"] {
+  background: var(--light);
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: 650;
+}
 * {
   box-sizing: border-box;
 }

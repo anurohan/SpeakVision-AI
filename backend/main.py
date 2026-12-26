@@ -18,14 +18,19 @@ import psutil
 
 from contextlib import asynccontextmanager
 from speaker import Speaker
+import voices as cast
+from pydantic import field_validator
 import logging
 import httpx
 
 speaker = Speaker()
+voice_lock = asyncio.Lock()
 
 
 async def warm_local_services():
     jobs = []
+    if os.getenv("TTS_URL") == "kokoro":
+        jobs.append(asyncio.to_thread(cast.engine))
     if os.getenv("TTS_URL") == "windows":
         jobs.append(speaker.render("Ready.", 0))
     if os.getenv("WHISPER") == "1":
@@ -126,7 +131,15 @@ class Profile(BaseModel):
     goal: int = Field(default=10, ge=1, le=120)
     zone: str = "UTC"
     focus: str = Field(default="Everyday English", max_length=150)
-    avatar: Literal["Maya", "Leo"] = "Maya"
+    avatar: str = "Maya"
+    visual: Literal["Human","Pulse","Orbit","Aurora","Halo","Spectrum"] = "Human"
+
+    @field_validator("avatar")
+    @classmethod
+    def valid_avatar(cls, value):
+        if value not in cast.CAST:
+            raise ValueError("Unknown coach")
+        return value
     voice: str = ""
     speed: float = Field(default=1, ge=0.5, le=2)
     retain: bool = False
@@ -255,6 +268,10 @@ def home(u=Depends(auth)):
             },
             ai=coach.configured(),
             tts=bool(os.getenv("TTS_URL")),
+            neural=os.getenv("TTS_URL") == "kokoro",
+            coaches=[dict(name=name, accent="British" if voice.startswith("b") else "American",
+                          style=style, gender="Female" if voice[1]=="f" else "Male")
+                     for name,(voice,_,style) in cast.CAST.items()],
             whisper=os.getenv("WHISPER") == "1",
             memory=psutil.virtual_memory().percent,
         )
@@ -466,7 +483,7 @@ async def live(ws: WebSocket):
 
 class Voice(BaseModel):
     text: str = Field(min_length=1, max_length=3000)
-    which: int = Field(ge=0, le=3)
+    which: int = Field(ge=0, le=len(cast.CAST)-1)
 
 
 @app.post("/api/voice")
@@ -475,9 +492,17 @@ async def voice(v: Voice, u=Depends(auth)):
 
     if not os.getenv("TTS_URL"):
         raise HTTPException(503, "No voice provider")
+    if os.getenv("TTS_URL") == "kokoro":
+        async with voice_lock:
+            try:
+                audio = await asyncio.to_thread(cast.render, v.text, v.which)
+                return Response(audio, media_type="audio/wav")
+            except Exception:
+                logging.exception("Neural voice unavailable")
+                raise HTTPException(503, "Neural voice unavailable")
     if os.getenv("TTS_URL") == "windows":
         try:
-            audio = await speaker.render(v.text, v.which)
+            audio = await speaker.render(v.text, v.which % 2)
         except Exception as exc:
             raise HTTPException(502, "Windows voice unavailable") from exc
         return Response(audio, media_type="audio/wav")

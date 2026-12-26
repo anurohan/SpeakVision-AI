@@ -54,6 +54,17 @@ def test_auth(client):
     )
 
 
+def test_coach_options(client):
+    coaches = client.get("/api/home").json()["coaches"]
+    assert len({c["name"] for c in coaches}) == 10
+    assert sum(c["gender"] == "Female" for c in coaches) == 5
+    for c in coaches:
+        assert client.put("/api/profile", json={"avatar":c["name"], "visual":"Halo"}).status_code == 200
+    assert client.get("/api/home").json()["profile"]["visual"] == "Halo"
+    assert client.put("/api/profile",json={"avatar":"Unknown"}).status_code == 422
+    assert client.post("/api/voice",json={"text":"Test","which":10}).status_code == 422
+
+
 def test_catalog(client):
     seed()
     assert len(client.get("/api/topics").json()) == 180

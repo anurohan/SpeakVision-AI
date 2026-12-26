@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+﻿import { test, expect } from "@playwright/test";
 test("dashboard, topics, video, pause, landmarks, replay and privacy", async ({
   page,
 }) => {
@@ -127,5 +127,33 @@ test("account upgrade, preferences and sign in", async ({ page }) => {
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page.getByText("Welcome, Smoke!")).toBeVisible();
   await expect(page.getByText("/ 15")).toBeVisible();
+  await page.request.delete("/api/account");
+});
+
+test("coach preview and saved audio visualizer", async ({ page }) => {
+  await page.goto("/settings");
+  await page
+    .getByRole("combobox", { name: "Coach", exact: true })
+    .selectOption("Clara");
+  await page.getByLabel("Coach display").selectOption("Orbit");
+  await page.getByText("Save preferences").click();
+  await expect(page.getByText("Preferences saved")).toBeVisible();
+  await page.goto("/conversation/1");
+  await expect(page.getByLabel("Avatar")).toHaveValue("Clara");
+  await expect(page.locator(".coach canvas")).toHaveAttribute(
+    "aria-label",
+    "Orbit audio visualizer",
+  );
+  await expect(page.getByLabel("Avatar").locator("option")).toHaveCount(10);
+  await page.getByRole("button", { name: "Preview voice" }).click();
+  await expect(page.locator(".coach b")).toContainText("Speaking");
+  await page.getByRole("button", { name: "Stop preview" }).click();
+  for (const name of ["Pulse", "Aurora", "Spectrum", "Halo"]) {
+    await page.getByRole("button", { name, exact: true }).click();
+    await expect(page.locator(".coach canvas")).toHaveAttribute(
+      "aria-label",
+      name + " audio visualizer",
+    );
+  }
   await page.request.delete("/api/account");
 });

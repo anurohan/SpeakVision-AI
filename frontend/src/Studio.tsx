@@ -44,6 +44,7 @@ export function Studio({
     [topic, change] = useState(initial),
     g = topic.guide,
     [profile, setProfile] = useState({
+      visual: "Human",
       ...h.profile,
       level: topic.level,
       tts: h.tts,
@@ -89,6 +90,43 @@ export function Studio({
     }),
     s = ref.current;
   const mode = modes[index] + (index === 2 ? " · " + type : "");
+  const coachIndex = Math.max(
+    0,
+    h.coaches.findIndex((c: any) => c.name === profile.avatar),
+  );
+  const coach = h.coaches[coachIndex];
+  function stopPreview() {
+    if (s.preview) {
+      s.preview.abort();
+      s.preview = null;
+      lip.current = 0;
+      set("Idle");
+    }
+  }
+  function preview() {
+    if (s.preview) {
+      stopPreview();
+      return;
+    }
+    const ctl = new AbortController();
+    s.preview = ctl;
+    set("Speaking");
+    speak(
+      "Hi, I'm " +
+        profile.avatar +
+        ". Let's practise together. Would you rather travel by train or by car?",
+      profile,
+      coachIndex,
+      lip,
+      () => {
+        if (!ctl.signal.aborted) {
+          s.preview = null;
+          set("Idle");
+        }
+      },
+      ctl.signal,
+    );
+  }
   function set(v: string) {
     s.state = v;
     stateSet(v);
@@ -118,6 +156,7 @@ export function Studio({
     interim("");
   }
   function clean() {
+    s.preview?.abort();
     s.closed = true;
     interrupt();
     clearInterval(s.timer);
@@ -268,7 +307,7 @@ export function Studio({
     speak(
       text,
       profile,
-      group ? n : profile.avatar === "Maya" ? 1 : 0,
+      group && n ? n : coachIndex,
       lip,
       () => {
         if (!a.signal.aborted)
@@ -392,6 +431,7 @@ export function Studio({
     );
   }
   async function start() {
+    stopPreview();
     setBusy(true);
     notice("");
     count(0);
@@ -512,6 +552,7 @@ export function Studio({
           data.reduce((sum, v) => sum + v * v, 0) / data.length,
         );
         if (meter.current) meter.current.value = rms * 8;
+        if (s.state === "Listening") lip.current = Math.min(1, rms * 9);
         if (s.turnRec?.state === "recording") {
           if (rms > 0.012) {
             s.voiceStart ||= t;
@@ -615,15 +656,23 @@ export function Studio({
         <section className="card stack">
           {talk && (
             <>
-              <Avatar name={profile.avatar} state={state} lip={lip} />
+              <Avatar
+                name={profile.avatar}
+                state={state}
+                lip={lip}
+                visual={profile.visual}
+                index={coachIndex}
+              />
               <p>
                 {h.ai
                   ? "Configured AI"
                   : "Development fallback · scripted prompts"}{" "}
                 · {status} ·{" "}
-                {h.tts
-                  ? "Audio lip sync enabled"
-                  : "Browser voice · no lip timing"}
+                {h.neural
+                  ? "Local neural voice"
+                  : h.tts
+                    ? "Audio lip sync enabled"
+                    : "Browser voice"}
               </p>
               {group && (
                 <div className="row wrap">
@@ -854,18 +903,76 @@ export function Studio({
               </select>
             )}
             {talk && (
-              <label>
-                Avatar
-                <select
-                  value={profile.avatar}
-                  onChange={(e) =>
-                    setProfile({ ...profile, avatar: e.target.value })
-                  }
+              <>
+                <label>
+                  Avatar
+                  <select
+                    value={profile.avatar}
+                    onChange={(e) => {
+                      stopPreview();
+                      setProfile({ ...profile, avatar: e.target.value });
+                    }}
+                  >
+                    {["Female", "Male"].map((g) => (
+                      <optgroup key={g} label={g}>
+                        {h.coaches
+                          .filter((c: any) => c.gender === g)
+                          .map((c: any) => (
+                            <option key={c.name} value={c.name}>
+                              {c.name} · {c.accent}
+                            </option>
+                          ))}
+                      </optgroup>
+                    ))}
+                  </select>
+                </label>
+                <p>
+                  {coach.style} ·{" "}
+                  {h.neural
+                    ? coach.accent + " English"
+                    : "Voice depends on your provider"}
+                </p>
+                <button type="button" className="outline" onClick={preview}>
+                  {!running && state === "Speaking"
+                    ? "Stop preview"
+                    : "Preview voice"}
+                </button>
+                <div
+                  role="group"
+                  aria-label="Coach display"
+                  className="visualChoices"
                 >
-                  <option value="Maya">Maya · Female</option>
-                  <option value="Leo">Leo · Male</option>
-                </select>
-              </label>
+                  {[
+                    "Human",
+                    "Pulse",
+                    "Orbit",
+                    "Aurora",
+                    "Halo",
+                    "Spectrum",
+                  ].map((v, i) => (
+                    <button
+                      key={v}
+                      type="button"
+                      aria-pressed={profile.visual === v}
+                      onClick={() => setProfile({ ...profile, visual: v })}
+                    >
+                      <span
+                        style={{
+                          background: [
+                            "#8075db",
+                            "#28d9ff",
+                            "#ac83ff",
+                            "#35eac0",
+                            "#ffaf50",
+                            "#f979cb",
+                          ][i],
+                        }}
+                      />
+                      {v}
+                    </button>
+                  ))}
+                </div>
+              </>
             )}
             {!assessment && (
               <label>

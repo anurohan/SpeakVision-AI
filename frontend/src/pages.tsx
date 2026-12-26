@@ -93,7 +93,7 @@ export function Library({ h, topics, index }: Props & { index: number }) {
   );
 }
 export function SettingsPage({ h, refresh }: Props) {
-  const [p, set] = useState(h.profile),
+  const [p, set] = useState({ visual: "Human", ...h.profile }),
     [authPending, setAuthPending] = useState(false),
     [action, choose] = useState("register"),
     [msg, tell] = useState(""),
@@ -236,7 +236,19 @@ export function SettingsPage({ h, refresh }: Props) {
             {field("goal", "Daily minutes (1–120)")}
             {field("focus", "Learning goal")}
             {field("zone", "Time zone")}
-            {field("avatar", "Coach", ["Maya", "Leo"])}
+            {field(
+              "avatar",
+              "Coach",
+              h.coaches.map((c: any) => c.name),
+            )}
+            {field("visual", "Coach display", [
+              "Human",
+              "Pulse",
+              "Orbit",
+              "Aurora",
+              "Halo",
+              "Spectrum",
+            ])}
             {field("voice", "Voice", [
               "",
               ...speechSynthesis.getVoices().map((v) => v.name),

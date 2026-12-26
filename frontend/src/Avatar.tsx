@@ -1,12 +1,26 @@
-import { useLoader } from "@react-three/fiber";
+﻿import { useLoader } from "@react-three/fiber";
+import Orb from "./Orb";
+import {
+  Group as RigGroup,
+  MeshStandardMaterial,
+  TorusGeometry,
+  SphereGeometry,
+  BoxGeometry,
+} from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { Mesh, Box3, Vector3, Quaternion } from "three";
-import { useMemo, Suspense } from "react";
+import { useMemo, useEffect, Suspense } from "react";
 import { clone } from "three/examples/jsm/utils/SkeletonUtils.js";
 import { Canvas, useFrame } from "@react-three/fiber";
 import { useRef, Component, type ReactNode } from "react";
 import type { Group } from "three";
-type Props = { name: string; state: string; lip: { current: number } };
+type Props = {
+  name: string;
+  state: string;
+  lip: { current: number };
+  index: number;
+  visual: string;
+};
 function Head({ name, state, lip }: Props) {
   const head = useRef<Group>(null!),
     eyes = useRef<Group>(null!),
@@ -79,7 +93,7 @@ function Head({ name, state, lip }: Props) {
     </>
   );
 }
-function Custom({ url, state, lip }: Props & { url: string }) {
+function Custom({ url, state, lip, index }: Props & { url: string }) {
   const gltf = useLoader(GLTFLoader, url);
   const rig = useMemo(() => {
     const scene = clone(gltf.scene),
@@ -115,14 +129,150 @@ function Custom({ url, state, lip }: Props & { url: string }) {
         );
       }
     }
+    const variant = Math.floor(index / 2);
+    const owned: Array<{ dispose: () => void }> = [];
+    if (head && eye && variant) {
+      const origin = eye.getWorldPosition(new Vector3());
+      const unit = Math.abs(origin.x) || 0.032;
+      const accessories = new RigGroup();
+      accessories.position.set(0, origin.y, origin.z);
+      accessories.scale.setScalar(unit);
+      function part(
+        geometry: SphereGeometry | TorusGeometry | BoxGeometry,
+        color: string,
+        x: number,
+        y: number,
+        z: number,
+        sx = 1,
+        sy = 1,
+        sz = 1,
+      ) {
+        const mat = new MeshStandardMaterial({ color, roughness: 0.64 });
+        const mesh = new Mesh(geometry, mat);
+        mesh.position.set(x, y, z);
+        mesh.scale.set(sx, sy, sz);
+        accessories.add(mesh);
+        owned.push(geometry, mat);
+        return mesh;
+      }
+      const cloth = ["", "#273957", "#953842", "#353047", "#145850"][variant];
+      if (variant === 1 || variant === 3) {
+        for (const side of [-1, 1]) {
+          part(
+            new TorusGeometry(0.81, 0.063, 8, 36),
+            variant === 1 ? "#23202b" : "#aa7438",
+            side,
+            0,
+            1.08,
+            1,
+            variant === 1 ? 0.8 : 1,
+            1,
+          );
+          part(
+            new BoxGeometry(0.09, 0.1, 2.1),
+            "#393444",
+            side * 1.82,
+            0.08,
+            0.05,
+          );
+        }
+        part(new BoxGeometry(0.4, 0.095, 0.12), "#443830", 0, 0.08, 1.1);
+      }
+      if (variant === 2) {
+        part(
+          new SphereGeometry(1, 40, 24),
+          cloth,
+          0,
+          2.12,
+          -1.5,
+          2.65,
+          1.92,
+          3.38,
+        );
+        part(
+          new SphereGeometry(1, 40, 16),
+          cloth,
+          0,
+          1.66,
+          1.05,
+          2.6,
+          0.17,
+          1.78,
+        );
+      }
+      if (variant === 3 || variant === 4) {
+        for (const side of [-1, 1]) {
+          part(
+            new SphereGeometry(1, 24, 18),
+            cloth,
+            side * 2.64,
+            -0.22,
+            -1.37,
+            0.67,
+            1.19,
+            1.02,
+          );
+          part(
+            new SphereGeometry(1, 24, 18),
+            "#242337",
+            side * 2.93,
+            -0.22,
+            -1.37,
+            0.48,
+            0.92,
+            0.79,
+          );
+        }
+        part(
+          new TorusGeometry(2.84, 0.17, 10, 48, Math.PI),
+          "#242337",
+          0,
+          0.16,
+          -1.42,
+          1,
+          1.32,
+          1,
+        );
+      }
+      head.attach(accessories);
+      head.scale.x *= [1, 0.94, 1.075, 1.03, 0.96][variant];
+      head.scale.y *= [1, 1.04, 0.97, 0.95, 1.02][variant];
+    }
     scene.scale.multiplyScalar(scale);
     scene.position.sub(center.multiplyScalar(scale));
     const meshes: Mesh[] = [];
     scene.traverse((o) => {
+      if (o instanceof Mesh && variant) {
+        if (o.name === "Wolf3D_Glasses") o.visible = false;
+        if (
+          /outfit_top|Wolf3D_Hair|AvatarHead|Wolf3D_Head|AvatarBody|Wolf3D_Body/i.test(
+            o.name,
+          ) &&
+          !Array.isArray(o.material)
+        ) {
+          o.material = o.material.clone();
+          owned.push(o.material);
+          if (/outfit_top/i.test(o.name)) {
+            o.material.map = null;
+            o.material.color.set(
+              ["", "#34486d", "#8e3b48", "#493770", "#15786d"][variant],
+            );
+          } else if (o.name === "Wolf3D_Hair") {
+            o.material.map = null;
+            o.material.color.set(
+              ["", "#67351e", "#251b16", "#bf7b43", "#261829"][variant],
+            );
+          } else
+            o.material.color.multiplyScalar(
+              [1, 0.81, 0.59, 0.94, 0.46][variant],
+            );
+        }
+      }
       if (o instanceof Mesh && o.morphTargetDictionary) meshes.push(o);
     });
-    return { scene, meshes, head, rest: head?.rotation.clone() };
-  }, [gltf]);
+    return { scene, meshes, head, rest: head?.rotation.clone(), owned };
+  }, [gltf, index]);
+  useEffect(() => () => rig.owned.forEach((o) => o.dispose()), [rig]);
   const pivot = useRef<Group>(null!);
   useFrame(({ clock }) => {
     const t = clock.elapsedTime;
@@ -179,8 +329,17 @@ class Guard extends Component<{ children: ReactNode }, { failed: boolean }> {
   }
 }
 export default function Avatar(p: Props) {
+  if (p.visual !== "Human")
+    return (
+      <div className="coach">
+        <Orb {...p} />
+        <b>
+          {p.name} · {p.visual} · {p.state}
+        </b>
+      </div>
+    );
   const url =
-    p.name === "Maya"
+    p.index % 2 === 1
       ? import.meta.env.VITE_MAYA_GLB || "/maya.glb"
       : import.meta.env.VITE_LEO_GLB || "/leo.glb";
   return (

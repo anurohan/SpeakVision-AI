@@ -186,6 +186,9 @@ async def reply(d, emit=None):
             "Ask at most one relevant follow-up, only when useful. "
             "If the user says goodbye, end politely without a question. "
         )
+        from voices import CAST
+        if d.get("speaker") in CAST:
+            prompt += "Your speaking style is " + CAST[d["speaker"]][2] + ". "
         if mode.startswith("Mock"):
             prompt += "Interview the candidate. Probe one concrete detail of their answer at a time. "
         elif mode.startswith("Group"):
